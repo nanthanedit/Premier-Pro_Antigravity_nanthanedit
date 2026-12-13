@@ -1,0 +1,16 @@
+# Runtime bridge state & test logs
+mcp-server/bridge/queue/*
+!mcp-server/bridge/queue/.gitkeep
+mcp-server/bridge/results/*
+!mcp-server/bridge/results/.gitkeep
+mcp-server/bridge/scripts/*
+!mcp-server/bridge/scripts/.gitkeep
+mcp-server/bridge/cep-heartbeat.json
+mcp-server/bridge/mcp-heartbeat.json
+mcp-server/bridge/pending.json
+mcp-server/bridge/pending.jsx
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.bak

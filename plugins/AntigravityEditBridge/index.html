@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Antigravity Edit Bridge</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #15161a;
+      --panel: #1f2026;
+      --panel-2: #272932;
+      --border: #323542;
+      --text: #eef0f6;
+      --muted: #98a0b2;
+      --accent: #6c7cff;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --err: #f87171;
+      --mono: Consolas, "Cascadia Code", monospace;
+    }
+    * { box-sizing: border-box; font-family: "Segoe UI", system-ui, sans-serif; }
+    body {
+      margin: 0;
+      padding: 12px;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .brand { display: flex; flex-direction: column; }
+    .brand strong { font-size: 13.5px; letter-spacing: 0.01em; }
+    .brand span { font-size: 10.5px; color: var(--muted); }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+    .pill.ok { border-color: rgba(52, 211, 153, 0.35); color: var(--ok); background: rgba(52, 211, 153, 0.12); }
+    .pill.ok .dot { background: var(--ok); box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.18); }
+    .pill.warn { border-color: rgba(251, 191, 36, 0.35); color: var(--warn); background: rgba(251, 191, 36, 0.12); }
+    .pill.warn .dot { background: var(--warn); }
+    .pill.off { color: var(--muted); }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+    .card-title {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .stat-box {
+      margin-left: auto;
+      background: #121318;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 3px 9px;
+      text-align: center;
+      font-family: var(--mono);
+    }
+    .stat-box b { font-size: 13px; color: var(--text); }
+    .stat-box small { color: var(--muted); font-size: 10px; margin-left: 3px; }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: 78px 1fr;
+      gap: 3px 8px;
+      font-size: 11px;
+      padding: 7px 8px;
+      background: #121318;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+    }
+    .meta-grid span.k { color: var(--muted); }
+    .meta-grid span.v { font-family: var(--mono); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .field-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .field-row:last-child { margin-bottom: 0; }
+    input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      background: #121318;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 11px;
+      font-family: var(--mono);
+    }
+    .hint { font-size: 10.5px; color: var(--muted); margin: 3px 0 7px; }
+
+    button {
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 5px 11px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      background: var(--accent);
+    }
+    button:disabled { opacity: 0.45; cursor: default; }
+    button.start { background: #10b981; color: #062118; }
+    button.stop { background: #ef4444; color: #fff; }
+    button.secondary { background: var(--panel-2); border-color: var(--border); color: var(--text); }
+
+    .btn-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .log {
+      height: 155px;
+      overflow-y: auto;
+      background: #101115;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .log-line.ok { color: var(--ok); }
+    .log-line.cmd { color: #a5b4fc; }
+    .log-line.warn { color: var(--warn); }
+    .log-line.err { color: var(--err); }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <strong>Antigravity Edit Bridge</strong>
+      <span>Premiere Pro ExtendScript Proxy</span>
+    </div>
+    <span id="statusPill" class="pill warn"><span class="dot"></span><span id="statusLabel">Starting...</span></span>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Bridge Control</span>
+      <span id="channelLabel" style="font-family:var(--mono);font-size:10px;">HTTP + File</span>
+    </div>
+    <div class="controls">
+      <button id="btnStart" class="start" type="button">Start Bridge</button>
+      <button id="btnStop" class="stop" type="button" disabled>Stop Bridge</button>
+      <div class="stat-box"><b id="cmdCount">0</b><small>cmds</small></div>
+    </div>
+    <div class="meta-grid">
+      <span class="k">Premiere</span><span class="v" id="metaApp">Checking...</span>
+      <span class="k">Project</span><span class="v" id="metaProj">Checking...</span>
+      <span class="k">Sequence</span><span class="v" id="metaSeq">Checking...</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span>Connection Settings</span></div>
+    <div class="field-row">
+      <input id="bridgeUrl" type="text" value="http://127.0.0.1:47821" />
+      <button id="btnReconnect" class="secondary" type="button">Ping</button>
+    </div>
+    <div class="hint">Fixed localhost port 47821 (never changes randomly).</div>
+
+    <div class="field-row">
+      <input id="bridgeDirInput" type="text" value="C:\Users\SUCCESS  SAILOR\Desktop\Ai Edit\antigravity-edit\bridge" />
+      <button id="btnSaveDir" class="secondary" type="button">Save</button>
+    </div>
+    <div class="hint">File-queue fallback folder — works even if port 47821 is busy.</div>
+
+    <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:11px;">
+      <input id="autoPoll" type="checkbox" checked />
+      <span>Auto-Execute Antigravity MCP Commands</span>
+    </label>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span>Quick Actions &amp; Activity Log</span></div>
+    <div class="btn-row" style="margin-bottom:8px;">
+      <button id="btnTest" class="secondary" type="button">Test Premiere</button>
+      <button id="btnRunPending" class="secondary" type="button">Run Pending .jsx</button>
+      <button id="btnClearLog" class="secondary" type="button">Clear Log</button>
+    </div>
+    <div class="log" id="logBox"></div>
+  </div>
+
+  <script>
+    (function () {
+      var statusPill = document.getElementById("statusPill");
+      var statusLabel = document.getElementById("statusLabel");
+      var channelLabel = document.getElementById("channelLabel");
+      var btnStart = document.getElementById("btnStart");
+      var btnStop = document.getElementById("btnStop");
+      var cmdCountEl = document.getElementById("cmdCount");
+      var metaApp = document.getElementById("metaApp");
+      var metaProj = document.getElementById("metaProj");
+      var metaSeq = document.getElementById("metaSeq");
+      var bridgeUrlInput = document.getElementById("bridgeUrl");
+      var bridgeDirInput = document.getElementById("bridgeDirInput");
+      var btnReconnect = document.getElementById("btnReconnect");
+      var btnSaveDir = document.getElementById("btnSaveDir");
+      var autoPollCheckbox = document.getElementById("autoPoll");
+      var btnTest = document.getElementById("btnTest");
+      var btnRunPending = document.getElementById("btnRunPending");
+      var btnClearLog = document.getElementById("btnClearLog");
+      var logBox = document.getElementById("logBox");
+
+      function nodeReq(name) {
+        if (typeof require === "function") return require(name);
+        if (window.cep_node && typeof window.cep_node.require === "function") return window.cep_node.require(name);
+        return null;
+      }
+
+      var fs = nodeReq("fs");
+      var path = nodeReq("path");
+      var os = nodeReq("os");
+
+      var bridgeRunning = true;
+      var busy = false;
+      var cmdCount = 0;
+      var lastMetaRefresh = 0;
+      var httpOnline = false;
+      var fileMcpOnline = false;
+      var lastMeta = { appVersion: "", projectName: "", sequenceName: "" };
+
+      function defaultBridgeDir() {
+        try {
+          var saved = localStorage.getItem("ag_bridge_dir");
+          if (saved && saved.trim()) return saved.trim();
+        } catch (e) {}
+        if (fs && path && typeof __dirname === "string") {
+          try {
+            var cfgPath = path.join(__dirname, "bridge-config.json");
+            if (fs.existsSync(cfgPath)) {
+              var cfg = JSON.parse(fs.readFileSync(cfgPath, "utf8"));
+              if (cfg && cfg.bridgeDir && cfg.bridgeDir.trim()) return cfg.bridgeDir.trim();
+            }
+          } catch (e2) {}
+        }
+        if (os && path) {
+          return path.join(os.homedir(), "Desktop", "Ai Edit", "antigravity-edit", "bridge");
+        }
+        return "C:\\Users\\SUCCESS  SAILOR\\Desktop\\Ai Edit\\antigravity-edit\\bridge";
+      }
+
+      bridgeDirInput.value = defaultBridgeDir();
+
+      function log(msg, cls) {
+        var div = document.createElement("div");
+        div.className = "log-line " + (cls || "");
+        div.textContent = "[" + new Date().toLocaleTimeString() + "] " + msg;
+        logBox.insertBefore(div, logBox.firstChild);
+        while (logBox.children.length > 80) {
+          logBox.removeChild(logBox.lastChild);
+        }
+      }
+
+      function setPill(kind, label) {
+        statusPill.className = "pill " + kind;
+        statusLabel.textContent = label;
+      }
+
+      function updateStatusUI() {
+        btnStart.disabled = bridgeRunning;
+        btnStop.disabled = !bridgeRunning;
+        if (!bridgeRunning) {
+          setPill("off", "Stopped");
+          channelLabel.textContent = "Paused";
+          return;
+        }
+        if (httpOnline && fileMcpOnline) {
+          setPill("ok", "Online (HTTP + File)");
+          channelLabel.textContent = "Dual Channel";
+        } else if (httpOnline) {
+          setPill("ok", "Online (HTTP)");
+          channelLabel.textContent = "HTTP :47821";
+        } else if (fileMcpOnline) {
+          setPill("ok", "Online (File Bridge)");
+          channelLabel.textContent = "File Queue";
+        } else {
+          setPill("warn", "Waiting for Antigravity");
+          channelLabel.textContent = fs ? "File + HTTP" : "HTTP Only";
+        }
+      }
+
+      function evalExtendScript(jsx) {
+        return new Promise(function (resolve) {
+          if (window.__adobe_cep__ && typeof window.__adobe_cep__.evalScript === "function") {
+            window.__adobe_cep__.evalScript(jsx, function (res) { resolve(res); });
+          } else {
+            resolve(JSON.stringify({ ok: false, error: "CEP runtime (__adobe_cep__) not available." }));
+          }
+        });
+      }
+
+      async function refreshPremiereMeta(force) {
+        var now = Date.now();
+        if (!force && now - lastMetaRefresh < 2500) return lastMeta;
+        lastMetaRefresh = now;
+
+        var infoJsx = '(function(){try{var p=app.project;var s=p&&p.activeSequence;return \'{"appVersion":"\'+app.version+\'","projectName":"\'+(p?p.name:\'\')+\'","sequenceName":"\'+(s?s.name:\'\')+\'"}\';}catch(e){return \'{}\';}})();';
+        var raw = await evalExtendScript(infoJsx);
+        try {
+          var parsed = JSON.parse(raw || "{}");
+          if (parsed && parsed.appVersion) lastMeta = parsed;
+        } catch (e) {}
+
+        metaApp.textContent = lastMeta.appVersion || "Not ready";
+        metaProj.textContent = lastMeta.projectName || "No open project";
+        metaSeq.textContent = lastMeta.sequenceName || "No active sequence";
+        return lastMeta;
+      }
+
+      function writeCepFileHeartbeat(meta) {
+        if (!fs || !path) return;
+        var bDir = bridgeDirInput.value.trim();
+        if (!bDir) return;
+        try {
+          fs.mkdirSync(bDir, { recursive: true });
+          var hbPath = path.join(bDir, "cep-heartbeat.json");
+          fs.writeFileSync(hbPath, JSON.stringify({
+            timestamp: Date.now(),
+            running: bridgeRunning,
+            appVersion: meta.appVersion || null,
+            projectName: meta.projectName || null,
+            sequenceName: meta.sequenceName || null
+          }), "utf8");
+
+          var mcpHbPath = path.join(bDir, "mcp-heartbeat.json");
+          if (fs.existsSync(mcpHbPath)) {
+            var mcpHb = JSON.parse(fs.readFileSync(mcpHbPath, "utf8"));
+            fileMcpOnline = !!(mcpHb && typeof mcpHb.timestamp === "number" && (Date.now() - mcpHb.timestamp < 8000));
+          } else {
+            fileMcpOnline = false;
+          }
+        } catch (e) {
+          fileMcpOnline = false;
+        }
+      }
+
+      async function processFileQueue() {
+        if (!fs || !path || !bridgeRunning || !autoPollCheckbox.checked) return false;
+        var bDir = bridgeDirInput.value.trim();
+        if (!bDir) return false;
+        var qDir = path.join(bDir, "queue");
+        var rDir = path.join(bDir, "results");
+        if (!fs.existsSync(qDir)) return false;
+
+        var files = fs.readdirSync(qDir).filter(function (f) {
+          return f.indexOf("cmd_") === 0 && f.slice(-5) === ".json";
+        }).sort();
+        if (files.length === 0) return false;
+
+        var cmdPath = path.join(qDir, files[0]);
+        var claimPath = cmdPath + ".claimed";
+        try {
+          fs.renameSync(cmdPath, claimPath);
+        } catch (e) {
+          return false;
+        }
+
+        var job;
+        try {
+          job = JSON.parse(fs.readFileSync(claimPath, "utf8"));
+          fs.unlinkSync(claimPath);
+        } catch (e) {
+          try { fs.unlinkSync(claimPath); } catch (e2) {}
+          return false;
+        }
+
+        log("File Queue -> " + job.toolName, "cmd");
+        var rawResult = await evalExtendScript(job.script);
+        var parsed = null;
+        try { parsed = JSON.parse(rawResult); } catch (e) {}
+
+        fs.mkdirSync(rDir, { recursive: true });
+        var resPath = path.join(rDir, job.id + ".json");
+        var tmpPath = resPath + ".tmp";
+        fs.writeFileSync(tmpPath, JSON.stringify(parsed || { ok: true, rawResult: rawResult }), "utf8");
+        fs.renameSync(tmpPath, resPath);
+
+        cmdCount++;
+        cmdCountEl.textContent = String(cmdCount);
+        log("Done " + job.toolName + ": " + (parsed && parsed.ok === false ? "ERR " + parsed.error : "OK"), parsed && parsed.ok === false ? "err" : "ok");
+        return true;
+      }
+
+      async function pollHttpBridge(meta) {
+        var baseUrl = bridgeUrlInput.value.replace(/\/+$/, "");
+        try {
+          var hbRes = await fetch(baseUrl + "/heartbeat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(Object.assign({}, meta, { running: bridgeRunning }))
+          });
+          httpOnline = hbRes.ok;
+
+          if (!bridgeRunning || !autoPollCheckbox.checked) return;
+
+          var nextRes = await fetch(baseUrl + "/next");
+          if (nextRes.status === 200) {
+            var job = await nextRes.json();
+            log("HTTP -> " + job.toolName, "cmd");
+            var rawResult = await evalExtendScript(job.script);
+            var parsed = null;
+            try { parsed = JSON.parse(rawResult); } catch (e) {}
+            await fetch(baseUrl + "/result", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                id: job.id,
+                ok: parsed ? parsed.ok !== false : true,
+                rawResult: rawResult,
+                parsed: parsed
+              })
+            });
+            cmdCount++;
+            cmdCountEl.textContent = String(cmdCount);
+            log("Done " + job.toolName + ": " + (parsed && parsed.ok === false ? "ERR " + parsed.error : "OK"), parsed && parsed.ok === false ? "err" : "ok");
+          }
+        } catch (e) {
+          httpOnline = false;
+        }
+      }
+
+      async function tick() {
+        if (busy) return;
+        busy = true;
+        try {
+          var meta = await refreshPremiereMeta(false);
+          writeCepFileHeartbeat(meta);
+          await pollHttpBridge(meta);
+          if (bridgeRunning) {
+            await processFileQueue();
+          }
+          updateStatusUI();
+        } finally {
+          busy = false;
+        }
+      }
+
+      btnStart.addEventListener("click", function () {
+        bridgeRunning = true;
+        log("Bridge started.", "ok");
+        updateStatusUI();
+        tick();
+      });
+
+      btnStop.addEventListener("click", function () {
+        bridgeRunning = false;
+        writeCepFileHeartbeat(lastMeta);
+        log("Bridge stopped by user.", "warn");
+        updateStatusUI();
+      });
+
+      btnSaveDir.addEventListener("click", function () {
+        var val = bridgeDirInput.value.trim();
+        if (!val) return;
+        try { localStorage.setItem("ag_bridge_dir", val); } catch (e) {}
+        log("Saved bridge folder: " + val, "ok");
+        tick();
+      });
+
+      btnReconnect.addEventListener("click", async function () {
+        var baseUrl = bridgeUrlInput.value.replace(/\/+$/, "");
+        try {
+          var r = await fetch(baseUrl + "/health");
+          if (r.ok) {
+            httpOnline = true;
+            log("HTTP Bridge online at " + baseUrl, "ok");
+          } else {
+            log("HTTP health returned " + r.status, "warn");
+          }
+        } catch (e) {
+          httpOnline = false;
+          log("HTTP :47821 unreachable; File Bridge active: " + (fileMcpOnline ? "YES" : "waiting"), "warn");
+        }
+        updateStatusUI();
+      });
+
+      btnTest.addEventListener("click", async function () {
+        var meta = await refreshPremiereMeta(true);
+        log("Premiere check: " + (meta.appVersion || "?") + " | " + (meta.projectName || "No project") + " | Seq: " + (meta.sequenceName || "none"), "ok");
+      });
+
+      btnRunPending.addEventListener("click", async function () {
+        if (!fs || !path) {
+          log("Node.js fs unavailable.", "err");
+          return;
+        }
+        var bDir = bridgeDirInput.value.trim();
+        var pendingJsx = path.join(bDir, "pending.jsx");
+        if (!fs.existsSync(pendingJsx)) {
+          log("No pending.jsx found.", "warn");
+          return;
+        }
+        var script = fs.readFileSync(pendingJsx, "utf8");
+        var res = await evalExtendScript(script);
+        log("Executed pending.jsx -> " + String(res).slice(0, 140), "ok");
+      });
+
+      btnClearLog.addEventListener("click", function () {
+        logBox.innerHTML = "";
+      });
+
+      updateStatusUI();
+      setInterval(tick, 300);
+      tick();
+      log("Antigravity Edit Bridge v2.0 initialized (Dual HTTP + File).", "ok");
+    })();
+  </script>
+</body>
+</html>
